@@ -9,9 +9,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          submodules: 'recursive'   # ← تغییر کلیدی
 
       - uses: actions/setup-node@v4
         with:
@@ -37,19 +39,7 @@ jobs:
           yarn --version
 
       - name: Install Dependencies
-        run: |
-          if [ ! -f "tools/package.json" ]; then
-            echo "=== tools workspace missing, cloning... ==="
-            rm -rf tools
-            git clone --depth 1 https://github.com/akylas/nativescript-app-tools.git tools || {
-              echo "=== clone failed, creating stub ==="
-              mkdir -p tools
-              echo '{"name":"@akylas/nativescript-app-tools","version":"1.0.0","private":true}' > tools/package.json
-            }
-          fi
-          echo "=== tools content ==="
-          ls -la tools/
-          yarn install --immutable
+        run: yarn install --immutable   # ← به حالت immutable برگشت
 
       - name: Set Environment Variables
         run: |
