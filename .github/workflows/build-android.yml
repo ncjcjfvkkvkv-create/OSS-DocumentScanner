@@ -72,20 +72,12 @@ jobs:
           echo "=== Cleaned. Current directory contents: ==="
           ls -la
 
-      - name: Clone and Build Forked NativeScript CLI
-        run: |
-          echo "=== Cloning farfromrefug/nativescript-cli ==="
-          git clone --depth 1 https://github.com/farfromrefug/nativescript-cli.git /tmp/ns-cli
-          cd /tmp/ns-cli
-          echo "=== Installing and building CLI ==="
-          npm install
-          npm run setup
-          echo "=== CLI build complete ==="
+      - name: Install Akylas NativeScript CLI
+        run: npm install -g @akylas/nativescript-cli
 
       - name: Prepare NativeScript Android Platform
         run: |
-          echo "=== Using forked CLI from /tmp/ns-cli/bin/ns ==="
-          /tmp/ns-cli/bin/ns prepare android --env.adhoc --skip-doctor --force
+          ns prepare android --env.adhoc --skip-doctor --force
 
       - name: Make Gradlew Executable
         run: chmod +x platforms/android/gradlew
