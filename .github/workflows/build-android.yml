@@ -72,17 +72,20 @@ jobs:
           echo "=== Cleaned. Current directory contents: ==="
           ls -la
 
-      - name: Debug - Check ns binary
+      - name: Clone and Build Forked NativeScript CLI
         run: |
-          echo "=== node_modules/.bin contents (filtered) ==="
-          ls -la node_modules/.bin/ | grep -i "ns\|native" || echo "no ns found"
-          echo "=== Trying yarn ns ==="
-          yarn ns --version || echo "yarn ns failed"
-          echo "=== Trying direct ==="
-          ./node_modules/.bin/ns --version || echo "direct ns failed"
+          echo "=== Cloning farfromrefug/nativescript-cli ==="
+          git clone --depth 1 https://github.com/farfromrefug/nativescript-cli.git /tmp/ns-cli
+          cd /tmp/ns-cli
+          echo "=== Installing and building CLI ==="
+          npm install
+          npm run setup
+          echo "=== CLI build complete ==="
 
       - name: Prepare NativeScript Android Platform
-        run: yarn ns prepare android --env.adhoc --skip-doctor --force
+        run: |
+          echo "=== Using forked CLI from /tmp/ns-cli/bin/ns ==="
+          /tmp/ns-cli/bin/ns prepare android --env.adhoc --skip-doctor --force
 
       - name: Make Gradlew Executable
         run: chmod +x platforms/android/gradlew
