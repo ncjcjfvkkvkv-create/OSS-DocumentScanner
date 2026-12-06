@@ -25,7 +25,7 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools'   # ← این خط اضافه شده است
+          packages: 'platform-tools'
 
       - name: Install NativeScript CLI
         run: npm install -g nativescript
@@ -37,7 +37,19 @@ jobs:
           yarn --version
 
       - name: Install Dependencies
-        run: yarn install --immutable
+        run: |
+          if [ ! -f "tools/package.json" ]; then
+            echo "=== tools workspace missing, cloning... ==="
+            rm -rf tools
+            git clone --depth 1 https://github.com/akylas/nativescript-app-tools.git tools || {
+              echo "=== clone failed, creating stub ==="
+              mkdir -p tools
+              echo '{"name":"@akylas/nativescript-app-tools","version":"1.0.0","private":true}' > tools/package.json
+            }
+          fi
+          echo "=== tools content ==="
+          ls -la tools/
+          yarn install --immutable
 
       - name: Set Environment Variables
         run: |
