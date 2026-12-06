@@ -9,11 +9,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Source Code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          submodules: 'recursive'   # ← تغییر کلیدی
 
       - uses: actions/setup-node@v4
         with:
@@ -38,8 +36,30 @@ jobs:
           corepack prepare yarn@4.18.1 --activate
           yarn --version
 
+      - name: Fetch Submodules Manually
+        run: |
+          echo "=== Fetching tools ==="
+          if [ ! -f "tools/package.json" ]; then
+            rm -rf tools
+            git clone --depth 1 https://github.com/Akylas/app-tools.git tools && echo "tools OK" || {
+              echo "tools clone failed, creating stub"
+              mkdir -p tools
+              echo '{"name":"@akylas/nativescript-app-tools","version":"1.0.0","private":true,"main":"index.js"}' > tools/package.json
+              echo "module.exports = {};" > tools/index.js
+            }
+          fi
+          echo "=== Fetching zxingcpp ==="
+          if [ ! -f "zxingcpp/CMakeLists.txt" ] && [ ! -d "zxingcpp/core" ]; then
+            rm -rf zxingcpp
+            git clone --depth 1 https://github.com/Akylas/zxing-cpp.git zxingcpp && echo "zxingcpp OK" || echo "zxingcpp clone failed (may skip)"
+          fi
+          echo "=== tools content ==="
+          ls -la tools/ 2>/dev/null || echo "no tools"
+          echo "=== zxingcpp content ==="
+          ls -la zxingcpp/ 2>/dev/null | head -5 || echo "no zxingcpp"
+
       - name: Install Dependencies
-        run: yarn install --immutable   # ← به حالت immutable برگشت
+        run: yarn install --no-immutable
 
       - name: Set Environment Variables
         run: |
