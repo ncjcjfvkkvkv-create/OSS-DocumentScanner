@@ -34,9 +34,6 @@ jobs:
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
 
-      - name: Install NativeScript CLI
-        run: npm install -g nativescript
-
       - name: Enable Corepack (Yarn 4)
         run: |
           corepack enable
@@ -68,7 +65,6 @@ jobs:
           echo "APP_RESOURCES=App_Resources/documentscanner" >> $GITHUB_ENV
           echo "NS_SKIP_DOCTOR=1" >> $GITHUB_ENV
 
-      # ✨ 新增的清理步骤 ✨
       - name: Clean NativeScript Build Artifacts
         run: |
           echo "=== Removing old build and platform directories ==="
@@ -77,7 +73,7 @@ jobs:
           ls -la
 
       - name: Prepare NativeScript Android Platform
-        run: ns prepare android --env.adhoc --skip-doctor
+        run: npx ns prepare android --env.adhoc --skip-doctor --force
 
       - name: Make Gradlew Executable
         run: chmod +x platforms/android/gradlew
