@@ -68,6 +68,14 @@ jobs:
           echo "APP_RESOURCES=App_Resources/documentscanner" >> $GITHUB_ENV
           echo "NS_SKIP_DOCTOR=1" >> $GITHUB_ENV
 
+      # ✨ 新增的清理步骤 ✨
+      - name: Clean NativeScript Build Artifacts
+        run: |
+          echo "=== Removing old build and platform directories ==="
+          rm -rf platforms build
+          echo "=== Cleaned. Current directory contents: ==="
+          ls -la
+
       - name: Prepare NativeScript Android Platform
         run: ns prepare android --env.adhoc --skip-doctor
 
