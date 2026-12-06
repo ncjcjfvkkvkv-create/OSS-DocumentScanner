@@ -1,65 +1,97 @@
+
 name: Build Android APK (Official Method)
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     env:
-      NODE_OPTIONS: "--max-old-space-size=4096" # 增加Node内存，防止OOM
+      NODE_OPTIONS: "--max-old-space-size=4096"
+
     steps:
-      - uses: actions/checkout@v4
+      # 1. Checkout repository and submodules
+      - name: Checkout Repository
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          submodules: recursive
 
-      - uses: actions/setup-node@v4
+      # 2. Setup Node.js
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - uses: actions/setup-java@v4
+      # 3. Setup Java
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
+          distribution: temurin
+          java-version: "17"
 
+      # 4. Setup Android SDK
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools'
+          packages: platform-tools
 
       - name: Install Android SDK Components
         run: |
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "emulator" "ndk;26.1.10909125" "cmake;3.22.1"
+
+          sdkmanager \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "ndk;26.1.10909125" \
+            "cmake;3.22.1"
+
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
 
-      - name: Enable Corepack (Yarn 4)
+      # 5. Setup Yarn
+      - name: Enable Corepack and Yarn
         run: |
           corepack enable
           corepack prepare yarn@4.18.1 --activate
+          node --version
+          npm --version
           yarn --version
 
-      - name: Fetch Submodules Manually
+      # 6. Setup NativeScript Core fork
+      - name: Clone Akylas NativeScript Core
         run: |
-          if [ ! -f "tools/package.json" ]; then
-            rm -rf tools
-            git clone --depth 1 https://github.com/Akylas/app-tools.git tools || {
-              mkdir -p tools
-              echo '{"name":"@akylas/nativescript-app-tools","version":"1.0.0","private":true,"main":"index.js"}' > tools/package.json
-              echo "module.exports = {};" > tools/index.js
-            }
-          fi
-          if [ ! -d "zxingcpp/core" ]; then
-            rm -rf zxingcpp
-            git clone --depth 1 https://github.com/Akylas/zxing-cpp.git zxingcpp || echo "zxingcpp skipped"
-          fi
+          git clone --depth 1 \
+            https://github.com/Akylas/NativeScript.git \
+            /tmp/nativescript-core
 
-      - name: Install Dependencies
-        run: yarn install --no-immutable
+      - name: Build Akylas NativeScript Core
+        working-directory: /tmp/nativescript-core
+        run: |
+          npm run setup:yarn
+          yarn run ui-mobile-base:build
+          yarn run core:build
 
+      # 7. Build NativeScript CLI fork
+      - name: Clone NativeScript CLI
+        run: |
+          git clone --depth 1 \
+            https://github.com/farfromrefug/nativescript-cli.git \
+            /tmp/ns-cli
+
+      - name: Build NativeScript CLI
+        working-directory: /tmp/ns-cli
+        run: |
+          npm run setup
+          npm run build
+          /tmp/ns-cli/bin/ns --version
+
+      # 8. Configure application environment
       - name: Set Environment Variables
         run: |
           echo "APP_ID=com.akylas.documentscanner" >> $GITHUB_ENV
@@ -67,50 +99,37 @@ jobs:
           echo "APP_RESOURCES=App_Resources/documentscanner" >> $GITHUB_ENV
           echo "NS_SKIP_DOCTOR=1" >> $GITHUB_ENV
 
-      - name: Clean NativeScript Build Artifacts
+      # 9. Install project dependencies
+      - name: Install Project Dependencies
+        run: |
+          yarn install --no-immutable
+
+      # 10. Clean previous build artifacts
+      - name: Clean Build Artifacts
         run: |
           rm -rf platforms build
 
-      # 严格按照官方文档：克隆并构建 Akylas NativeScript Core Fork
-      - name: Clone & Build Akylas NativeScript Core Fork
+      # 11. Prepare Android platform
+      - name: Prepare NativeScript Android
         run: |
-          echo "=== Cloning Akylas/NativeScript ==="
-          git clone --depth 1 https://github.com/Akylas/NativeScript.git /tmp/nativescript-core
-          cd /tmp/nativescript-core
-          echo "=== Installing & Building Core ==="
-          npm run setup
-          npm run ui-mobile-base:build
-          npm run core:build
-          echo "=== Core fork built successfully ==="
-
-      # 严格按照官方文档：克隆并构建 CLI fork，然后通过绝对路径使用它
-      - name: Clone & Build NativeScript CLI Fork
-        run: |
-          echo "=== Cloning farfromrefug/nativescript-cli ==="
-          git clone --depth 1 https://github.com/farfromrefug/nativescript-cli.git /tmp/ns-cli
-          cd /tmp/ns-cli
-          echo "=== Installing & Building CLI ==="
-          npm run setup
-          echo "=== CLI fork built successfully ==="
-          echo "=== CLI path: /tmp/ns-cli/bin/ns ==="
-          /tmp/ns-cli/bin/ns --version
-
-      - name: Prepare NativeScript Android Platform (Using Built CLI)
-        run: |
-          # 强制 CLI 使用 Yarn 以支持 patch: 协议
           /tmp/ns-cli/bin/ns package-manager set yarn
           /tmp/ns-cli/bin/ns prepare android --env.adhoc
 
+      # 12. Make Gradle executable
       - name: Make Gradlew Executable
-        run: chmod +x platforms/android/gradlew
+        run: |
+          chmod +x platforms/android/gradlew
 
+      # 13. Build APK
       - name: Build Android APK
         run: |
           cd platforms/android
           ./gradlew assembleDebug --stacktrace
 
+      # 14. Upload APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: oss-document-scanner-debug-apk
           path: platforms/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
