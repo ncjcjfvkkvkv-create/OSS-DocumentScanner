@@ -24,8 +24,12 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools'
+
+      - name: Install Android SDK Components
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
 
       - name: Install NativeScript CLI
         run: npm install -g nativescript
@@ -38,25 +42,18 @@ jobs:
 
       - name: Fetch Submodules Manually
         run: |
-          echo "=== Fetching tools ==="
           if [ ! -f "tools/package.json" ]; then
             rm -rf tools
-            git clone --depth 1 https://github.com/Akylas/app-tools.git tools && echo "tools OK" || {
-              echo "tools clone failed, creating stub"
+            git clone --depth 1 https://github.com/Akylas/app-tools.git tools || {
               mkdir -p tools
               echo '{"name":"@akylas/nativescript-app-tools","version":"1.0.0","private":true,"main":"index.js"}' > tools/package.json
               echo "module.exports = {};" > tools/index.js
             }
           fi
-          echo "=== Fetching zxingcpp ==="
-          if [ ! -f "zxingcpp/CMakeLists.txt" ] && [ ! -d "zxingcpp/core" ]; then
+          if [ ! -d "zxingcpp/core" ]; then
             rm -rf zxingcpp
-            git clone --depth 1 https://github.com/Akylas/zxing-cpp.git zxingcpp && echo "zxingcpp OK" || echo "zxingcpp clone failed (may skip)"
+            git clone --depth 1 https://github.com/Akylas/zxing-cpp.git zxingcpp || echo "zxingcpp skipped"
           fi
-          echo "=== tools content ==="
-          ls -la tools/ 2>/dev/null || echo "no tools"
-          echo "=== zxingcpp content ==="
-          ls -la zxingcpp/ 2>/dev/null | head -5 || echo "no zxingcpp"
 
       - name: Install Dependencies
         run: yarn install --no-immutable
