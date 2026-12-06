@@ -1,0 +1,55 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'yarn'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install NativeScript CLI
+        run: npm install -g nativescript
+
+      - name: Install Dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Set Environment Variables
+        run: |
+          echo "APP_ID=com.akylas.documentscanner" >> $GITHUB_ENV
+          echo "APP_BUILD_PATH=build/documentscanner" >> $GITHUB_ENV
+          echo "APP_RESOURCES=App_Resources/documentscanner" >> $GITHUB_ENV
+
+      - name: Prepare NativeScript Android Platform
+        run: ns prepare android --env.adhoc
+
+      - name: Make Gradlew Executable
+        run: chmod +x platforms/android/gradlew
+
+      - name: Build Android APK
+        run: |
+          cd platforms/android
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: oss-document-scanner-debug-apk
+          path: platforms/android/app/build/outputs/apk/debug/*.apk
