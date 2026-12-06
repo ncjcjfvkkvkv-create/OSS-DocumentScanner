@@ -22,7 +22,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'   # ← این خط اضافه شده است
 
       - name: Install NativeScript CLI
         run: npm install -g nativescript
