@@ -72,8 +72,17 @@ jobs:
           echo "=== Cleaned. Current directory contents: ==="
           ls -la
 
+      - name: Debug - Check ns binary
+        run: |
+          echo "=== node_modules/.bin contents (filtered) ==="
+          ls -la node_modules/.bin/ | grep -i "ns\|native" || echo "no ns found"
+          echo "=== Trying yarn ns ==="
+          yarn ns --version || echo "yarn ns failed"
+          echo "=== Trying direct ==="
+          ./node_modules/.bin/ns --version || echo "direct ns failed"
+
       - name: Prepare NativeScript Android Platform
-        run: npx ns prepare android --env.adhoc --skip-doctor --force
+        run: yarn ns prepare android --env.adhoc --skip-doctor --force
 
       - name: Make Gradlew Executable
         run: chmod +x platforms/android/gradlew
